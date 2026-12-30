@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pinewood 3D · Night Shift</title>
+<meta name="description" content="Keep four card readers online through a winter night. Explore 3D panels, diagnose a lighting trip and find the failed charger by reading battery current.">
+<meta property="og:title" content="Pinewood 3D: Night Shift">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Seven seconds to sunset. Twenty lights switch on. Four chargers switch off. Why do the readers still work?">
+<style>/*STYLE*/</style>
+</head>
+<body class="story">
+<div id="shift"></div>
+<header id="head">
+ <div class="brand"><svg viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="#77e6ce" stroke-width="2.5"><rect x="1.5" y="1.5" width="39" height="39" rx="10"/><path d="M24 7 11 23h10l-3 12 13-17H21z" fill="#77e6ce" stroke-linejoin="round" stroke-width="1"/></svg>
+ <div><h1>Pinewood</h1><small>POWER LAB</small></div></div>
+ <div class="clk"><button data-a="time" title="Simulation clock, sunrise and sunset tests"><b id="time">00:00:00</b><span id="date"></span></button><button data-a="pause" id="pause" title="Pause"></button><select id="speed" autocomplete="off" aria-label="Simulation speed" title="At ×60, one minute passes per second. At ×3600, one hour passes per second. Select Now to synchronize."><option value="1">×1</option><option value="10">×10</option><option value="60">×60</option><option value="600">×600</option><option value="3600">×3600</option></select></div>
+ <div class="trow"><button data-a="day" data-icon="sun">Day</button><button data-a="night" data-icon="moon">Night</button><button data-a="now" data-icon="clock" title="Computer time in the TA80 time zone">Now</button></div>
+ <div class="tools"><button data-a="faults" data-icon="warn" id="faults">Faults</button><button data-a="settings" title="Model settings" data-icon="gear"></button><button data-a="help" title="How to use" data-icon="help"></button></div>
+</header>
+<nav id="views"></nav>
+<main id="main">
+ <section id="workspace">
+  <div id="viewport"><canvas id="canvas"></canvas><div id="leader" hidden></div>
+   <div id="routes" hidden></div><div id="viewTools"></div><div id="nav3"><button data-a="zoomIn" title="Zoom in">＋</button><button data-a="zoomOut" title="Zoom out">−</button><button data-a="home" data-icon="target" title="Reset view"></button><button data-a="full" data-icon="full" title="Full screen"></button></div>
+   <div id="hint"></div><div id="tip" hidden></div></div>
+  <div id="diagram" hidden></div>
+  <div id="astro" hidden>
+    <div slot="lights" id="astroLights"><button data-a="lamps" title="View the floodlights on both platforms"><canvas id="lightMini" width="336" height="196"></canvas><span>Lights in 3D →</span></button><div id="lampInfo" aria-live="polite"></div></div>
+  </div>
+  <aside id="side"></aside>
+ </section>
+ <div id="meters"></div>
+ <button id="recent" data-a="log"></button>
+</main>
+<dialog id="dialog"><div class="dhead"><h2 id="dtitle"></h2><button data-a="close" title="Close">×</button></div><div id="dbody"></div></dialog>
+<div id="toast" hidden></div>
+<!--SCRIPTS-->
+</body></html>
