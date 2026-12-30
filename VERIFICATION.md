@@ -1,9 +1,17 @@
 # Pinewood 3D · Night Shift
-## Visual edition · 30 December 2026
+## English competition cut · 30 December 2026
 
-Open index.html to play. Select Free lab to change the equipment settings. The standalone game includes the simulation, Three.js and the fixed outdoor views. Its trailer button opens the public English trailer. In this archive, trailer.html and trailer.mp4 can also be opened directly.
+Open index.html to play. Select **Open free 3D lab** to experiment with the equipment. In a short landscape window, use **Free 3D lab** in the top bar. During the shift, select **3D lab**. The standalone game includes the simulation, Three.js and the fixed outdoor views. Its trailer button opens the public English trailer. In this archive, trailer.html and trailer.mp4 can also be opened directly.
 
-## Verified behavior
+## Competition update
+
+The opening screen now puts the lab next to the guided shift. At 390 × 844 and 320 × 568 both choices fit without scrolling. The browser check also covered entering the lab, returning to Night Shift, starting the mission and restarting it.
+
+The English trailer shows the open board at 5.5 seconds. At 12.875 seconds QD1 trips. The two platforms go dark, the lighting branch falls from 1.92 A to 0.00 A and the board input drops from 1.94 A to 0.02 A. The simplified diagram uses readings from the guided mission. The film shows the fault and recovery before the card test. The playable mission keeps its original order.
+
+The circuit, solar control, equipment and guided mission tests were repeated for this release. The other results below refer to the underlying visual edition.
+
+## Visual edition verification
 
 | Test | Result |
 | --- | --- |
