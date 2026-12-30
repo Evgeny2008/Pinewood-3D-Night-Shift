@@ -6,7 +6,7 @@
  <div id="playArea">
  <div id="screen"><canvas id="scene" aria-label="Interactive power system. Drag to orbit."></canvas><img id="still" alt="Simulated outdoor lighting" hidden>
  <button id="compare" hidden></button><div id="stamp"></div><div id="lens"><button id="minus" aria-label="Zoom out">−</button><button id="center">Reset view</button><button id="plus" aria-label="Zoom in">+</button></div></div>
- <section id="storyPanel"><div id="track"></div><div id="chapter"></div><h1 id="headline"></h1><p id="premise"></p><div id="options"></div><div role="status" id="feedback"></div><div id="telemetry"></div><p class="fine">Electrical troubleshooting · Simulation only</p></section>
+ <section id="storyPanel"><div id="track"></div><div id="chapter"></div><h1 id="headline"></h1><p id="premise"></p><div id="options"></div><a id="openMovie" href="https://pinewood-3d-night-shift.cocoa-elk-3694.chatgpt.site/trailer.html" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:9px;color:#83efd1;font-weight:600;min-height:40px;font-size:15px;text-underline-offset:4px"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1L15 8L3 15Z"/></svg>Watch trailer · 1:22</a><div role="status" id="feedback"></div><div id="telemetry"></div><p class="fine">Electrical troubleshooting · Simulation only</p></section>
  </div>`
  const $=id=>document.getElementById(id)
  let game=new Shift(),scene,mode,angle=0,pitch=0,zoom=1,drag,queued=false
@@ -43,6 +43,8 @@
   $('screen').classList.toggle('dusk',i===1)
   $('track').innerHTML=script.map((_,j)=>'<i class="'+(j<=i?'done':'')+'"></i>').join('')
   $('chapter').textContent=['Dusk','Dusk','Dusk','Fault test','Fault test','Recovery','Recovery','Recovery','Dawn','Debrief'][i]+'   /   '+String(i+1).padStart(2,'0')+' of 10'
+  $('openMovie').hidden=i!==0&&i!==9
+  if(/^https?:$/.test(location.protocol)&&['127.0.0.1','localhost','pinewood-3d-night-shift.cocoa-elk-3694.chatgpt.site'].includes(location.hostname))$('openMovie').href='trailer.html'
   $('headline').textContent=h;$('premise').textContent=p
   if(i===9){
    const u=c.units[2]
