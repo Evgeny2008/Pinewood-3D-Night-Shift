@@ -7,7 +7,7 @@ function softwareView(canvas, T){
  if(!W||!H)return
  const im=ctx.createImageData(W,H),pix=im.data,depth=new Float32Array(W*H)
  const col32=new Uint32Array(pix.buffer)
- for(let y=0;y<H;y++){const c=Math.round(36-19*y/H);col32.fill((255<<24)|((c+20)<<16)|((c+10)<<8)|c,y*W,(y+1)*W)}
+ for(let y=0;y<H;y++){const c=Math.round(16-11*y/H);col32.fill((255<<24)|((c+26)<<16)|((c+15)<<8)|c,y*W,(y+1)*W)}
  scene.updateMatrixWorld();camera.updateMatrixWorld()
  const vp=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
  const mvp=new T.Matrix4(),normal=new T.Matrix3(),v=new T.Vector4(),n=new T.Vector3(),rgb=new T.Color()
@@ -42,7 +42,8 @@ function softwareView(canvas, T){
  let light=1
  if(norm&&!mat.isMeshBasicMaterial){
  n.fromBufferAttribute(norm,a).applyNormalMatrix(normal)
- light=.44+.53*Math.max(0,-.45*n.x+.62*n.y+.65*n.z)+.24*Math.max(0,.82*n.x+.19*n.y+.5*n.z)
+ const key=Math.max(0,-.56*n.x+.58*n.y+.59*n.z),rim=Math.max(0,.88*n.x+.23*n.y+.4*n.z)
+ light=.263+.95*key+.34*rim+.26*Math.pow(rim,12)+.28*Math.pow(key,15)
  }
  if(mat.vertexColors&&color)rgb.fromBufferAttribute(color,a);else rgb.copy(mat.color)
  rgb.multiplyScalar(light).convertLinearToSRGB()
@@ -66,6 +67,44 @@ function softwareView(canvas, T){
  }
  }
  }
+ // Contact shadows from the perspective depth buffer. Ignore distant silhouettes.
+ const scale=Math.max(.6,H/610), offsets=[]
+ for(const r of [2,6,14])for(let i=0;i<6;i++){
+   const a=i*Math.PI/3+r
+   offsets.push(Math.round(r*scale*Math.sin(a))*W+Math.round(r*scale*Math.cos(a)))
+ }
+ for(let i=0;i<depth.length;i++){
+   const here=depth[i],j=i*4
+   if(!here)continue
+   let occ=0
+   for(let a=0;a<18;a++){
+     const delta=(depth[i+offsets[a]]-here)/here
+     if(delta>.001&&delta<.17)occ+=1-delta*5
+   }
+   const shade=1-Math.min(.49,occ*.044)
+   pix[j]*=shade;pix[j+1]*=shade;pix[j+2]*=.06+.94*shade
+ }
  ctx.putImageData(im,0,0)
  }}
+}
+
+function prepareStudio(T,scene,key){
+  const edge=new T.DirectionalLight(0x75bffc,1.32)
+  edge.position.set(-4,3,-4);scene.add(edge)
+  key.castShadow=true
+  key.position.normalize().multiplyScalar(750)
+  Object.assign(key.shadow.camera,{left:-360,right:360,top:370,bottom:-370,near:80,far:1400})
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.mapSize.set(1536,1536)
+  key.shadow.bias=-.00023;key.shadow.normalBias=.52
+  scene.traverse(m=>{
+    if(!m.isMesh||m.material.transparent||m.material.isMeshBasicMaterial)return
+    m.castShadow=true;m.receiveShadow=true
+    if(m.material.map)m.material.map.anisotropy=4
+  })
+}
+function studioRenderer(renderer,T){
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFSoftShadowMap
+  return renderer
 }

@@ -1,10 +1,10 @@
 window.makeLoad=function(T){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1.6,1,7000),target=new T.Vector3(0,0,33);
- camera.position.set(45,76,760);camera.lookAt(target);scene.background=new T.Color(0xdce5eb);
- const amb=new T.HemisphereLight(0xfffaf4,0xb8cede,1.65);scene.add(amb);
- const sun=new T.DirectionalLight(0xfffdfb,2.1);sun.position.set(-5,9,7);scene.add(sun);
- const sun2=new T.DirectionalLight(0xc8e1ff,.7);sun2.position.set(7,4,3);scene.add(sun2);
- const mats={};function mat(col){if(col.isMaterial)return col;return mats[col]||(mats[col]=new T.MeshStandardMaterial({color:col,roughness:.65,metalness:.09}))}
+ camera.position.set(45,76,760);camera.lookAt(target);scene.background=new T.Color(0x0b1c2a);
+ const amb=new T.HemisphereLight(0xf4faff,0x7899bb,1.08);scene.add(amb);
+ const sun=new T.DirectionalLight(0xfff6e8,2.28);sun.position.set(-5,9,7);scene.add(sun);
+ const sun2=new T.DirectionalLight(0x98d6ff,1.15);sun2.position.set(7,4,3);scene.add(sun2);
+ const mats={};function mat(col){if(col.isMaterial)return col;return mats[col]||(mats[col]=new T.MeshStandardMaterial({color:col,roughness:.48,metalness:.12}))}
  const white=0xe6e9e9,steel=0x9caeb7,black=0x182634,navy=0x093d5d,blue=0x096ab2,red=0xc42f24;
  function mesh(geo,x,y,z,c,id){let a=new T.Mesh(geo,mat(c));a.position.set(x,y,z);a.userData.id=id||'';scene.add(a);return a}
  function b(x,y,z,w,h,d,c,id){return mesh(new T.BoxGeometry(w,h,d),x,y,z,c,id)}
@@ -207,5 +207,7 @@ window.makeLoad=function(T){
    led.material.color.setHex(s.scan?0xabff62:s.valid?0x49ffce:s.vpower?0xffbe22:0x233d48);
    card.visible=!!s.scan
  }
- return {scene,camera,target,update}
+ // A directional shadow map keeps wires, toggles and DIN rails separated at close range.
+  prepareStudio(T,scene,sun)
+  return {scene,camera,target,update}
 };

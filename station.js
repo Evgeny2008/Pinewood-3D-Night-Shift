@@ -845,7 +845,7 @@ window.makeStation=function(T,photo=false,cfg={}){
   const rowCount=[cfg.n1||10,cfg.n2||10],halos=[],led=[],litRows=[];
   const glowMap=tex(256,256,a=>{
     const j=a.createRadialGradient(128,128,0,128,128,128);
-    for(let [k,d] of [[0,1],[.06,1],[.13,.53],[.22,.25],[.38,.11],[.68,.027],[1,0]])j.addColorStop(k,'rgba(255,235,184,'+d+')');
+    for(let [k,d] of [[0,1],[.06,1],[.13,.49],[.22,.26],[.38,.14],[.68,.027],[1,0]])j.addColorStop(k,'rgba(255,206,139,'+d+')');
     a.fillStyle=j;a.fillRect(0,0,256,256)
   });
   const halo=new T.SpriteMaterial({map:glowMap,blending:T.AdditiveBlending,fog:false,depthWrite:false,transparent:true});
@@ -996,10 +996,10 @@ window.makeStation=function(T,photo=false,cfg={}){
     if(!byKind.has(k))byKind.set(k,{list:[],material:mtl,id});
     byKind.get(k).list.push(m)
   });
-  const lit={value:0};
+  const lit={value:0},dusk=sky.material.uniforms.dusk;
   const lenses=[];
   function withLamp(program){
-    program.uniforms.stationW=lit;
+    program.uniforms.stationW=lit;program.uniforms.sunset=dusk;
     program.uniforms.counts={value:new T.Vector2(rowCount[0],rowCount[1])};
     program.uniforms.orientSide={value:dir};
     program.vertexShader='varying vec3 stationWP;\n'+program.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -1009,7 +1009,23 @@ window.makeStation=function(T,photo=false,cfg={}){
       #endif
       stationWP=(modelMatrix*stationP).xyz;
     `);
-    program.fragmentShader='varying vec3 stationWP;uniform float stationW; uniform vec2 counts; uniform float orientSide;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+    program.fragmentShader='varying vec3 stationWP;uniform float stationW,sunset; uniform vec2 counts; uniform float orientSide;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+      float y=stationWP.y,track=abs(stationWP.z);
+      float depthFade=length(cameraPosition-stationWP);
+      vec3 eye=normalize(cameraPosition-stationWP);
+      float glint=pow(max(0.,-eye.x),12.);
+      if(abs(y+.956)<.005&&track<4.){
+        outgoingLight=mix(outgoingLight,vec3(.39,.61,.90),.14*glint);
+        outgoingLight+=glint*(sunset*vec3(1.,.48,.13)+stationW*vec3(.13,.135,.137));
+      }
+      if(abs(y)<.015&&track>4.1&&track<8.5){
+        float edge=abs(track-4.66);
+        float tile=sin(11.*stationWP.x)*sin(17.*track);
+        outgoingLight*=.92+.08*tile;
+        outgoingLight+=vec3(1.,.42,.098)*sunset*.39*glint*(.81+.19*tile);
+        if(edge<.016)outgoingLight+=vec3(1.,.61,.12)*(.16+.27*stationW);
+      }
+      outgoingLight+=vec3(.87,.194,.036)*sunset*.165*glint*smoothstep(8.,128.,depthFade);
       if(stationW>0.){
         float side=stationWP.z>=0.?1.:-1.;
         float nLights=side*orientSide>0.?counts.x:counts.y;
@@ -1026,8 +1042,12 @@ window.makeStation=function(T,photo=false,cfg={}){
           float aim=dot(shape,vec3(0.,.844,.536*side))*inversesqrt(max(.001,dot(shape,shape)));
           float beamMask=smoothstep(.22,.94,aim);
           float spill=beamMask*45./(20.+d2)*(1.-smoothstep(.72,1.,abs(cell-pole)));
-          vec3 tint=mix(vec3(.74,.84,1.),vec3(1.,.91,.73),beamMask);
-          outgoingLight+=diffuseColor.rgb*tint*(facing+.12)*spill*stationW;
+          vec3 tint=mix(vec3(.74,.84,1.),vec3(1.,.845,.599),beamMask);
+          outgoingLight+=diffuseColor.rgb*tint*(facing+.086)*spill*stationW;
+          if(abs(y)<.015){
+            float shine=max(0.,dot(eye,normalize(vec3(-ray.x,ray.y,-ray.z))));
+            outgoingLight+=tint*spill*stationW*.49*pow(shine,16.);
+          }
         }
       }
       #include <opaque_fragment>
@@ -1065,21 +1085,25 @@ window.makeStation=function(T,photo=false,cfg={}){
   const walk=pose(-46.6,1.67,-5.24,-20.3,1.58,-6.14);
   let old='';
   function update(s){
-    const local=s.clock?.slice(0,5)||'12:00',day=s.day??(local>=(s.rawRise||'06:00')&&local<(s.rawSet||'18:00'));
+    const local=(s.skyClock||s.clock)?.slice(0,5)||'12:00',day=s.day??(local>=(s.rawRise||'06:00')&&local<(s.rawSet||'18:00'));
     updateStands(s);
     // Keep the glow visible in the overview.
     for(const {bloom,center} of halos){
-      const diameter=Math.max(1.59,Math.min(11,.067*camera.position.distanceTo(center)));
-      bloom.scale.set(diameter,diameter*.84,1)
+      const diameter=Math.max(2.37,Math.min(8,.049*camera.position.distanceTo(center)));
+      bloom.scale.set(diameter,diameter*.71,1)
     }
-    scene.fog.density=(day?.0074:.009)/Math.max(1,Math.min(240,camera.position.y*2.9)/28);
-    const current=[day,s.lights,s.grid,s.meter,s.bus,s.valid,s.scan,s.vpower,s.meterText,s.meterUnit].join('|');if(current===old)return;old=current;
-    hemi.intensity=day?2.06:.676;
-    hemi.color.set(day?0xdbeeff:0x89b8f5);hemi.groundColor.set(day?0xd7bda2:0xb8a6ac);
-    sun.intensity=day?2.44:.323;sun.color.set(day?0xffefd6:0x849ee0);
-    scene.fog.color.set(day?0xd8e6e9:0x142a43);
-    sky.material.uniforms.edge.value.set(day?0xe4f0f3:0x173555);
-    sky.material.uniforms.top.value.set(day?0x4a9ad7:0x031128);
+    scene.fog.density=(day?.0062:.0074)/Math.max(1,Math.min(240,camera.position.y*2.9)/28);
+    const hm=v=>v&&/^\d\d:\d\d/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3,5)):NaN;
+    const dist=Math.min(...[s.skyRise||s.rawRise,s.skySet||s.rawSet].map(t=>Math.abs(hm(local)-hm(t))).filter(Number.isFinite));
+    dusk.value=day?(s.dusk??Math.max(0,1-dist/52)):0;
+    const current=[day,dusk.value,s.lights,s.grid,s.meter,s.bus,s.valid,s.scan,s.vpower,s.meterText,s.meterUnit].join('|');if(current===old)return;old=current;
+    hemi.intensity=day?1.88-dusk.value*.78:.48;
+    hemi.color.set(day?0xdbeeff:0x72a4ff);hemi.groundColor.set(day?0xd7bda2:0x584866);
+    sun.intensity=day?2.68:.255;sun.color.set(day?0xffefd6:0x849ee0).lerp(c(0xff924c),dusk.value);
+    sun.position.set(13,17-14*dusk.value,8-8*dusk.value);
+    scene.fog.color.set(day?0xbad9ef:0x1e375c).lerp(c(0xff9967),dusk.value);
+    sky.material.uniforms.edge.value.set(day?0xe4f0f3:0x304d79);
+    sky.material.uniforms.top.value.set(day?0x4a9ad7:0x020920);
     castMat.opacity=day?.268:.037;pvShadow.opacity=day?.272:.012;
     for(let i=0;i<2;i++)lenses[i].userData.lit=!!s.lights;
     lit.value=s.lights?(day?.84:2.28):0;

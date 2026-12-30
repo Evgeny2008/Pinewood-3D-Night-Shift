@@ -131,6 +131,12 @@ $('backShift').onclick=()=>{location.hash='shift';location.reload()};
 let view='station',speed=1,paused=false,live=true,door={input:true,board:true},stationAngle='wide',showWire=false,focus=false,space=false,activeDlg='',toastTimer,storeOK=true,renderKey='',saved=null;
 const storageKey='pinewood.lab.nightshift.1';
 try{saved=JSON.parse(localStorage.getItem(storageKey)||'null')}catch(e){storeOK=false}
+if(saved){
+ try{
+   if(!Array.isArray(saved.m.log)||!Array.isArray(saved.m.cfg.az)||!Array.isArray(saved.m.connected)||!saved.m.sw||!saved.m.trips||!saved.m.f||!saved.m.heat||!saved.m.az||!Array.isArray(saved.m.after)||!Array.isArray(saved.m.leaks)||!Number.isFinite(saved.m.soc))throw Error()
+   new Kal.Circuit(makeAstro(null,saved.astro),JSON.parse(JSON.stringify(saved.m)),Date.now())
+ }catch{saved=null;toast('Saved session was unreadable. Loaded the default circuit.')}
+}
 let sim,lastTick=performance.now(),astro=makeAstro($('astro'),saved?.astro?{...saved.astro,shift:0}:null,()=>{if(sim){sim.compute(0);sim.note('TA80 · '+sim.s.mode1+' · C1 '+(sim.s.c1?'on':'off'));refresh();save()}},action=>act(action));
 const savedCount=saved?.m?.bank?.units?.length;
 sim=new Kal.Circuit(astro,saved?.m||null,Date.now());if(!savedCount)sim.setCount(siteN);
@@ -138,7 +144,7 @@ live=true;paused=false;setSpeed(1);
 if(!sim.m.log.length)sim.note('Start · TA80 control');
 function save(){try{localStorage.setItem(storageKey,JSON.stringify({m:sim.m,astro:astro.save(),ms:sim.ms,live,paused}));storeOK=true}catch(e){storeOK=false}}
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3200)}
-const get=(id)=>Kal.specs[id],fields={qs:'meter',i1:'ib',i2:'feeder',i3:'reserve',q:'bus',d1:'b1',d2:'b2',r1:'lights',r2:'line',r3:'ta',vq:'azIn',dc:'link',val:'vpower',bat:'viewBat'};
+const get=(id)=>id==='bat'?['Battery','4 × '+sim.m.cfg.ah+' Ah','LiFePO₄ battery']:Kal.specs[id],fields={qs:'meter',i1:'ib',i2:'feeder',i3:'reserve',q:'bus',d1:'b1',d2:'b2',r1:'lights',r2:'line',r3:'ta',vq:'azIn',dc:'link',val:'vpower',bat:'viewBat'};
 function active(id){let s=sim.s;return id==='i3'?s.ib&&s.i3:s[fields[id]||id]}
 function label(id){if(/^unit[0-9]+$/.test(id))return unitName(+id.slice(4))+' · open bay';return id==='meterPage'?'Meter readings':id==='door'?'Open or close door':id==='test1'||id==='test2'?'Test QD'+id.at(-1):id==='tap'?'NFC reader':/^b\d$/.test(id)?'Battery #'+(+id[1]+1)+' · toggle connection':Kal.names[id]||(!get(id)?'':unitCaption(id)+' · '+get(id)[1]+' · '+get(id)[2])}
 const canvas=$('canvas'),worlds={};let renderer=null,world=null,ray,homePos,orbit,homeTarget,aspectBase,rect;
@@ -146,7 +152,7 @@ try{
  const context=canvas.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true})
  if(context){
    renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,preserveDrawingBuffer:true})
-   renderer.setPixelRatio(Math.min(1.65,devicePixelRatio||1))
+   studioRenderer(renderer,THREE);renderer.setPixelRatio(Math.min(2,devicePixelRatio||1))
  }else{
    renderer=Object.assign(softwareView(canvas,THREE),{cpu:true,getPixelRatio:()=>1,setSize(x,y){canvas.width=x;canvas.height=y}})
  }
@@ -329,6 +335,21 @@ function renewScene(){
  w.near={position:w.camera.position.clone(),target:w.target.clone()};w.baseFov=w.camera.fov;
  previewState='';if(view==='station'){world=w;home()}
 }
+const viewPhoto=document.createElement('img')
+viewPhoto.id='platformPhoto';viewPhoto.hidden=true;canvas.after(viewPhoto)
+const fixed=()=>renderer?.cpu&&view==='station'
+function photoKey(s){
+ if(!s.day)return s.lights?'moon':'dark'
+ const min=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5))
+ return s.lights?'dayon':Math.abs(min(s.skyClock)-min(s.skySet))<30||Math.abs(min(s.skyClock)-min(s.skyRise))<30?'sun':'daylight'
+}
+function previewPlatform(){
+ const s=sim.s,name=photoKey(s)
+ if(viewPhoto.dataset.shot!==name){viewPhoto.src=assets[name];viewPhoto.dataset.shot=name}
+ viewPhoto.alt=(s.day?'Day':'Night')+' · typical platform lighting'
+ put('viewTools',btn('view-input','MSB-1')+btn('view-board','DB-1')+btn('view-load','3D bay')+btn('view-diagram','Circuit'))
+ put('hint','Fixed view  ·  '+(s.lights?'Lights on':'Lights off')+'  ·  '+s.lightW+' W  ·  '+sim.units.filter(u=>u.valid).length+'/'+sim.count+' online')
+}
 function setup3(){
  if(!renderer)return;
  if(!worlds[view]){
@@ -364,7 +385,7 @@ function resize(){
 function render(force){
  if(!world||!renderer||$('viewport').hidden)return;
  const m=sim.m,s=sim.s;
- let key=[sim.index,sim.count,openUnits.join(),currentOffset(),currentGaps()?.join(','),m.cfg.side,m.cfg.amps,m.cfg.ah,m.cfg.load,view==='station'?sim.units.map(o=>[o.zu,o.source,o.valid,o.scan,o.vpower,o.az,o.link,o.sw.vq,o.connected.join(),Math.sign(o.batI),!!o.faults.charger,Math.round(o.percent)].join()).join('|'):''].join()+'@'+(view==='board'?[s.bus,s.lights,s.ta,s.mode1,s.c1,s.c2,s.closed1,s.closed2,s.clock.slice(0,5),door[view],Object.values(m.sw).join(),Object.keys(m.trips).join()].join('|'):view==='input'?[s.meter,s.spd,s.meterText,s.meterUnit,s.pulse,door[view],Object.values(m.sw).join(),Object.keys(m.trips).join()].join('|'):view==='station'?[s.day,s.lights,s.valid,s.scan,s.meter,s.bus,s.grid,s.vpower,s.meterText,s.meterUnit,s.ta,s.feeder,s.line,s.zu].join():[view,s.closed1,s.closed2,Object.keys(m.trips).join(),door[view],s.day,s.lights,s.valid,s.scan,s.vpower,s.meter,s.k1,s.k2,s.ta,s.c1,s.c2,s.bus,s.grid,s.mode1,s.spd,s.azRead,s.zu,s.ampsOut.toFixed(1),s.dcVout.toFixed(1),s.percent.toFixed(1),m.connected.join(),Object.values(m.sw).join(),view==='board'?s.clock:''].join('|'));
+ let key=[sim.index,sim.count,openUnits.join(),currentOffset(),currentGaps()?.join(','),m.cfg.side,m.cfg.amps,m.cfg.ah,m.cfg.load,view==='station'?sim.units.map(o=>[o.zu,o.source,o.valid,o.scan,o.vpower,o.az,o.link,o.sw.vq,o.connected.join(),Math.sign(o.batI),!!o.faults.charger,Math.round(o.percent)].join()).join('|'):''].join()+'@'+(view==='board'?[s.bus,s.lights,s.ta,s.mode1,s.c1,s.c2,s.closed1,s.closed2,s.clock.slice(0,5),door[view],Object.values(m.sw).join(),Object.keys(m.trips).join()].join('|'):view==='input'?[s.meter,s.spd,s.meterText,s.meterUnit,s.pulse,door[view],Object.values(m.sw).join(),Object.keys(m.trips).join()].join('|'):view==='station'?[s.day,s.skyClock?.slice(0,5),s.skyRise,s.skySet,s.lights,s.valid,s.scan,s.meter,s.bus,s.grid,s.vpower,s.meterText,s.meterUnit,s.ta,s.feeder,s.line,s.zu].join():[view,s.closed1,s.closed2,Object.keys(m.trips).join(),door[view],s.day,s.lights,s.valid,s.scan,s.vpower,s.meter,s.k1,s.k2,s.ta,s.c1,s.c2,s.bus,s.grid,s.mode1,s.spd,s.azRead,s.zu,s.ampsOut.toFixed(1),s.dcVout.toFixed(1),s.percent.toFixed(1),m.connected.join(),Object.values(m.sw).join(),view==='board'?s.clock:''].join('|'));
  if(!force&&renderKey===key)return;renderKey=key;
  let c=world.camera;c.position.setFromSpherical(orbit).add(world.target);c.lookAt(world.target);
  world.update({...s,units:sim.units,index:sim.index,...positions3D(),side:m.cfg.side,ah:m.cfg.ah,amps:m.cfg.amps,trips:m.trips,door:door[view],connected:m.connected});renderer.render(world.scene,c);placeLegend()
@@ -378,10 +399,17 @@ function pick(e){
  }
  return ''
 }
-canvas.addEventListener('pointerdown',e=>{if(!world)return;drag={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,move:false,pan:e.button===2||e.shiftKey,id:e.pointerId};canvas.setPointerCapture(e.pointerId);$('tip').hidden=true});
+const contacts=new Map()
+let pinch=0
+function span(){const [a,b]=[...contacts.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>contacts.delete(e.pointerId))
+canvas.addEventListener('pointerdown',e=>{if(!world)return;
+ contacts.set(e.pointerId,e);if(contacts.size>=2){drag=null;pinch=span();canvas.setPointerCapture(e.pointerId);return}
+ drag={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,move:false,pan:e.button===2||e.shiftKey,id:e.pointerId};canvas.setPointerCapture(e.pointerId);$('tip').hidden=true});
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointermove=e=>{
  if(!world)return;
+ if(contacts.has(e.pointerId))contacts.set(e.pointerId,e);if(contacts.size>=2){const next=span();zoom(pinch/next);pinch=next;return}
  if(!drag){const id=pick(e),t=$('tip');highlightTags(id);t.hidden=!id;canvas.style.cursor=id?'pointer':'grab';if(id){t.textContent=label(id);t.style.left=Math.max(2,Math.min(e.clientX-rect.left+14,rect.width-t.offsetWidth-9))+'px';t.style.top=Math.max(5,e.clientY-rect.top-t.offsetHeight-9)+'px'}return}
  if(e.pointerId!==drag.id)return;
  let dx=e.clientX-drag.lastX,dy=e.clientY-drag.lastY;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)drag.move=true;
@@ -397,20 +425,20 @@ new ResizeObserver(resize).observe($('viewport'));
 function change(v){
  if(v==='project'){project();return}if(v==='plan'){planPanel();return}
  if(document.fullscreenElement&&v!==view)document.exitFullscreen().catch(()=>{});
- if(renderer?.cpu&&v==='station'){v=stationAngle==='stand'?'load':'diagram';toast('Outdoor 3D needs WebGL. Both boards and the 3D bay are available.')}
+ if(renderer?.cpu&&v==='station'&&stationAngle==='stand'){v='load';stationAngle='wide'}
  if(!renderer&&!['diagram','astro'].includes(v)){v='diagram';toast('WebGL is unavailable. Use the interactive circuit to operate all devices.')}
  if(v!=='diagram')liveDiagram.exit();
  view=v;world=null;$('routes').hidden=true;$('leader').hidden=true;$('viewport').classList.remove('labeled');pendingLabels='';focus=false;renderKey='';$('tip').hidden=true;$('side').scrollTop=0;
  const digital=['astro','diagram'].includes(v);
  $('workspace').classList.toggle('expanded',v==='astro');$('viewport').hidden=digital;$('diagram').hidden=v!=='diagram';$('astro').hidden=v!=='astro';
  document.querySelectorAll('#views button').forEach(e=>e.classList.toggle('active',e.dataset.a==='view-'+v));
- liveStatus();if(!digital)setup3();
+ liveStatus();canvas.hidden=!!fixed();viewPhoto.hidden=!fixed();$('nav3').hidden=!!fixed();if(!digital&&!fixed())setup3();
  refresh()
 }
 function liveStatus(){
  let s=sim.s,m=sim.m,z=m.az;
  const realSky=astro.stationSky(sim.ms);
- s.day=!realSky.c1;s.door=door[view];s.connected=m.connected;s.azErr=z.err||s.azBad;
+ s.day=!realSky.c1;s.skyClock=realSky.clock;s.skyRise=realSky.rawRise;s.skySet=realSky.rawSet;s.door=door[view];s.connected=m.connected;s.azErr=z.err||s.azBad;
  s.azRead=!m.sw.az?'OFF':(z.err||n(s.u,0)+' V')+'|'+(s.az?n(s.zuI,2)+' A':z.err?'LOCK':Math.ceil(z.wait)+' s');
  s.dcVout=s.zu?(s.link&&s.n?s.batV:13.8):0;
 }
@@ -449,14 +477,18 @@ function chargeStatus(){
 }
 let previewState='';
 function livePreview(){
- const s=sim.s,preview=$('lightMini'),box=$('lampInfo'),key=[s.lights,s.day,sim.count,fromPlan()].join();
+ const s=sim.s,preview=$('lightMini'),box=$('lampInfo'),key=[s.lights,s.day,s.skyClock?.slice(0,5),sim.count,fromPlan()].join();
  const warn=!!(s.lights!==s.c1||!s.ta||s.k1!==s.closed1||s.k2!==s.closed2||s.cmd2!==s.k2||s.closed2&&!s.line);
  box.className=warn?'blocked':s.lights?'glowing':'';
  put('lampInfo','<b>'+(s.lights?'Lights · P1 & P2':'Lights off')+' · '+(s.day?'day':'night')+'</b><span>'+lightReason()+'</span><span>'+kmStatus()+'</span><span>'+chargeStatus()+'</span>');
  if(key===previewState)return;
  previewState=key;
  const w=worlds.station;
- if(!renderer||!w){preview.hidden=true;return}
+ if(!renderer||!w){
+   const image=new Image()
+   image.onload=()=>{if(key===previewState){preview.hidden=false;preview.dataset.lit=String(s.lights);preview.getContext('2d').drawImage(image,0,0,336,196)}}
+   image.src=assets[photoKey(s)];return
+ }
  const c=w.camera,before=c.clone(),pose=w.lamps;
  try{
    renderer.setSize(336,196,false);
@@ -514,6 +546,9 @@ function aside(){
  let s=sim.s,m=sim.m,z=m.az,t='';
  const trip=Object.keys(m.trips),fl=Object.keys(m.f).filter(k=>m.f[k]);if(trip.length||fl.length)t+=btn('faults',trip.length?'Tripped · '+trip.length:'Active faults · '+fl.length,'wide red mini','warn');
 
+ if(fixed())return t+sec('Pinewood',chip(s.day?'Day':'Night'))+relayMini()+lightBlock()+kv('Status',lightReason())+
+  block(sec('Battery banks')+sim.units.map((u,i)=>'<button data-a="unit'+i+'" class="unitGauge"><b>#'+(i+1)+'</b><meter value="'+u.percent+'" max="100"></meter><span>'+n(u.percent,1)+'%</span><b>'+(u.batI>0?'+':'')+n(u.batI,2)+' A</b></button>').join(''))+
+  flex(btn('view-plan','Validator plan')+btn('layout','Custom layout'))+'<p class="sub mt">Fixed view of the standard layout. Live readings follow your settings. Outdoor orbit requires WebGL 2.</p>';
  if(view==='station'){
    if(stationAngle==='solar')return panelAside();
    if(['fleet','stand','front'].includes(stationAngle))return standViews()+hatchTools()+stationsAside();
@@ -575,6 +610,7 @@ function refresh(force=false){
  $('faults').classList.toggle('alert',!!faults);
  if(view!=='astro')put('side',aside());else{livePreview();astro.playback(speed,paused)}if(activeDlg==='plan')put('mapLive',stationPlan());
  if(view==='diagram')liveDiagram.update(sim);
+ if(fixed())previewPlatform();
  if(world){
    render(force);
    const canLabel=canvas.clientWidth>=660&&canvas.clientHeight>=356;
@@ -639,7 +675,7 @@ function timeDialog(){panel('time','Simulation time',block('<div id="clockReadba
 function numberField(id,title,value,min,max,step=1){return '<label>'+title+'<input type="number" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'" required value="'+value+'"></label>'}
 function settings(){
  const m=sim.m,c=m.cfg;
- panel('settings','Settings · '+unitName(),'<p><b>Local settings apply only to unit #'+(sim.index+1)+'.</b> Supply voltage, lighting load and power factor apply to the entire model.</p><p>Each reader has a configurable simulated load. Each unit has 4 × 20 Ah = 80 Ah. The number of 20 W floodlights per platform is adjustable. Ticket office floodlights are excluded.</p>'+
+ panel('settings','Settings · '+unitName(),'<p><b>Local settings apply only to unit #'+(sim.index+1)+'.</b> Supply voltage, lighting load and power factor apply to the entire model.</p><p>Each reader has a configurable simulated load. <span id=bankSize></span> The number of 20 W floodlights per platform is adjustable. Ticket office floodlights are excluded.</p>'+
  '<div class="split">'+numberField('u','Supply, V',c.u,80,320)+numberField('n1','Platform 1 · floodlights',c.n1,1,24)+numberField('n2','Platform 2 · floodlights',c.n2,1,24)+numberField('load','Validator, W',c.load,1,240)+numberField('ah','Each of 4 blocks, Ah',c.ah,1,500)+numberField('soc','Charge, %',+m.soc.toFixed(2),0,100,.01)+numberField('cut','Battery cutoff, %',c.cut,1,30)+numberField('cos','Power factor',c.cos,.5,1,.01)+
  '<label>Charger current<select id="amps"><option value="20">20 A</option><option value="30">30 A</option></select></label></div>'+
  '<label>Reader connection<select id="sideDC"><option value="top">Before DC MCB, at charger output</option><option value="bottom">After DC MCB, at battery</option></select></label><p class="sub mt">Select the simulated connection point. With the DC breaker open, the first option allows the charger to supply the reader. The second allows battery power. The first is the default.</p>'+
@@ -647,6 +683,11 @@ function settings(){
  '<h3>Session state</h3><p class="sub">'+(storeOK?'This browser saves switch positions, faults, readings and settings when local storage is enabled.':'Local storage is unavailable. Changes will be lost when you close the window.')+' The clock syncs to your computer on launch. The simulation does not run while closed.</p>'+
  flex(btn('restore','Restore circuits')+btn('reset','Reset session','outline red')));
  $('amps').value=c.amps;$('sideDC').value=c.side;
+ const previewBank=()=>{
+   const ah=+$('ah').value
+   $('bankSize').textContent=$('ah').validity.valid?'4 × '+ah+' Ah = '+(4*ah)+' Ah installed, '+(ah*sim.s.n)+' Ah connected.':'Enter a block capacity from 1 to 500 Ah.'
+ }
+ $('ah').oninput=previewBank;previewBank()
 }
 function azSet(){
  const fields=[['Startup, s',1,500],['Maximum U, V',230,300],['Reset U>, V',225,295],['Retry after U>, s',1,500],['Delay U>, s',.1,30,.1],['Minimum U, V',140,210],['Reset U<, V',145,215],['Retry after U<, s',1,500],['Delay U<, s',.1,30,.1],['Current limit, A',1,40],['Retry after I>, s',1,500],['Delay I>, s',.1,30,.1]];
@@ -686,14 +727,14 @@ const schedule=[
  ['Validator','Socket','220 V','AZM-40ARD output → charger'],
  ['Validator','Charger','12 V · 20 / 30 A','LiFePO₄ → DC MCB · adjustable charger current'],
  ['Validator','DC MCB','40 A · 2P','+12 V and GND ↔ four batteries in parallel'],
- ['Validator','Battery','12 V · 4 blocks','4 × 20 Ah in parallel, 80 Ah per unit'],
+ ['Validator','Battery','12 V · 4 blocks','4 × '+sim.m.cfg.ah+' Ah in parallel, '+(sim.s.n*sim.m.cfg.ah)+' Ah connected on unit #'+(sim.index+1)],
  ['Validator','Reader','12 V','Each reader uses its own charger or battery']];
 function lineTable(){return '<div style="overflow:auto"><table class="sched"><thead><tr><th>Section</th><th>Device</th><th>Rating</th><th>Outgoing circuit</th></tr></thead><tbody>'+schedule.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 let scanFit=null;
 function project(){
  panel('project','Pinewood 3D · Training model',flex(btn('plan','Validator plan','act')+btn('layout','Custom layout')+btn('view-diagram','Live circuit')+btn('help','How to use'))+
  '<h3>Ratings and outgoing circuits</h3><p>Platform 2. Supply protection is 125 A at 220 V. Cable sizes are illustrative.</p>'+lineTable()+
- '<h3>Model assumptions</h3><ul><li>DB-1 uses a C10 breaker for QF2 as a model assumption.</li><li>Each of the four VP-01A units on Platform 2 has its own QF1, AZM relay, charger, DC breaker and four 20 Ah batteries in parallel. Each bank provides 80 Ah at 12 V. The four banks contain 16 batteries in total. The QF2 feeder supplies two groups on either side of the board. Cable joints and risers are approximate.</li><li>The solar panels face the forest. The 24° tilt is illustrative. This model represents the conversion to mains charging and excludes solar generation. Pole locations, platform widths, concealed wiring and terrain are approximate. KM1 supplies the pole lights on both platforms through QF1. The manually operated ticket office lights and the continuously powered validators on Platform 1 are shown for context only. The indoor indicator lamps mirror the circuit states.</li><li>The TA80 defaults to the Bishkek preset (42.8746° N, 74.5698° E, UTC+6). The assumed wiring is C1 terminals 15–18 to KM1 and 15–16 to KM2, with C2 unused. Calculated sunrise and sunset times may differ from the device firmware.</li><li>The example uses ten 20 W lamps per platform, 400 W in total. The 45 W electronics load, 20 A charger current, 5% cutoff and reader connection point are adjustable. Connected batteries share a state of charge. The charger uses approximate CC/CV stages and 90% efficiency. Temperature, cell imbalance and startup transients are excluded. Card taps are simulated locally.</li><li>The CE208 integrates active power. Energy starts at zero. T1 and T2 are illustrative and the display pages are simplified. The AZM uses numerical thresholds and delays. The SPD indicator shows degradation. Communications, transient surges and insulation testing are outside the model.</li><li>For short circuits, the model assumes enough fault current to trip the selected protective device. Thermal trip times are approximate. Residual current is compared with a 30 mA threshold. The model cannot predict actual selectivity, cable impedance or installation performance during a fault.</li></ul>'+
+ '<h3>Model assumptions</h3><ul><li>DB-1 uses a C10 breaker for QF2 as a model assumption.</li><li>In the default layout, each of the four VP-01A units on Platform 2 has its own QF1, AZM relay, charger, DC breaker and four 20 Ah batteries in parallel. Each standard bank provides 80 Ah at 12 V. The four banks contain 16 batteries in total. The QF2 feeder supplies two groups on either side of the board. Cable joints and risers are approximate.</li><li>The solar panels face the forest. The 24° tilt is illustrative. This model represents the conversion to mains charging and excludes solar generation. Pole locations, platform widths, concealed wiring and terrain are approximate. KM1 supplies the pole lights on both platforms through QF1. The manually operated ticket office lights and the continuously powered validators on Platform 1 are shown for context only. The indoor indicator lamps mirror the circuit states.</li><li>The TA80 defaults to the Bishkek preset (42.8746° N, 74.5698° E, UTC+6). The assumed wiring is C1 terminals 15–18 to KM1 and 15–16 to KM2, with C2 unused. Calculated sunrise and sunset times may differ from the device firmware.</li><li>The example uses ten 20 W lamps per platform, 400 W in total. The 45 W electronics load, 20 A charger current, 5% cutoff and reader connection point are adjustable. Connected batteries share a state of charge. The charger uses approximate CC/CV stages and 90% efficiency. Temperature, cell imbalance and startup transients are excluded. Card taps are simulated locally.</li><li>The CE208 integrates active power. Energy starts at zero. T1 and T2 are illustrative and the display pages are simplified. The AZM uses numerical thresholds and delays. The SPD indicator shows degradation. Communications, transient surges and insulation testing are outside the model.</li><li>For short circuits, the model assumes enough fault current to trip the selected protective device. Thermal trip times are approximate. Residual current is compared with a 30 mA threshold. The model cannot predict actual selectivity, cable impedance or installation performance during a fault.</li></ul>'+
  '<details><summary>Three.js r155 · MIT license</summary><pre style="white-space:pre-wrap">'+esc(assets.license)+'</pre></details>',true)
 }
 function inspect(id){
@@ -787,14 +828,14 @@ function act(a){
      const redraw=m.cfg.n1!==+$('n1').value||m.cfg.n2!==+$('n2').value;
      for(let id of ['u','n1','n2','load','ah','cut','amps','cos'])m.cfg[id]=+$(id).value;
      m.cfg.light=20*(m.cfg.n1+m.cfg.n2);
-     if(redraw&&renderer)renewScene();
+     if(redraw&&renderer){previewState='';renewScene()}
      if($('soc').dataset.edited){m.soc=+$('soc').value;m.protect=m.soc<=m.cfg.cut}
      m.cfg.side=$('sideDC').value;sim.unitNote('Model and supply settings updated');close();sim.compute(0);break
    }
    case 'azSet':azSet();break;
    case 'applyAZ':{
      let inputs=[...$('dbody').querySelectorAll('input')];if(!inputs.every(e=>e.reportValidity()))return;
-     let arr=inputs.map(e=>+e.value);if(arr[1]<=arr[2]||arr[5]>=arr[6]){let el=inputs[arr[1]<=arr[2]?2:6];el.setCustomValidity('Reset voltage must be within the operating range');el.reportValidity();el.oninput=()=>el.setCustomValidity('');return}
+     let arr=inputs.map(e=>+e.value);if(arr[1]<=arr[2]||arr[5]>=arr[6]){let el=inputs[arr[1]<=arr[2]?2:6];el.setCustomValidity('Reset voltage must be within the operating range');el.reportValidity();for(const field of inputs)field.oninput=()=>el.setCustomValidity('');return}
      m.cfg.az=arr;m.az=Kal.fresh().az;m.az.wait=arr[0];sim.unitNote('AZM · settings saved');sim.compute(0);close();break
    }
    case 'defaultAZ':Kal.defaults.forEach((v,i)=>{$('az'+i).value=v;$('az'+i).setCustomValidity('')});break;

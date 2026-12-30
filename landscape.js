@@ -29,23 +29,36 @@ function kalLandscape({T,scene,group,mat,b,cy,stroke,conduit,tex,lam,panel,flat,
   puff.minFilter=T.LinearMipmapLinearFilter;puff.magFilter=T.LinearFilter;puff.needsUpdate=true;
   if(sky?.material?.uniforms?.top){
     const m=sky.material;
-    m.uniforms.cloudField={value:puff};m.uniforms.orientation={value:scene.scale.z};
+    m.uniforms.dusk={value:0};m.uniforms.cloudField={value:puff};m.uniforms.orientation={value:scene.scale.z};
     m.fragmentShader=`varying vec3 wp;
       uniform vec3 top,edge;
       uniform sampler2D cloudField;
-      uniform float orientation;
+      uniform float orientation,dusk;
       void main(){
         vec3 dir=normalize(wp-vec3(cameraPosition.xy,cameraPosition.z*orientation));
         float h=clamp(dir.y,0.,1.),day=smoothstep(.15,.55,top.b);
-        vec3 zenith=mix(top,top*vec3(.69,.78,.9),day);
-        vec3 color=mix(edge,zenith,pow(clamp(1.20*h,0.,1.),.61));
+        vec3 ray=normalize(vec3(1.,.092,.033));
+        float r=length(dir-ray),twilight=dusk*day;
+        vec3 blue=mix(edge,top,pow(min(1.,1.43*h),.66));
+        vec3 gold=mix(vec3(.94,.167,.049),vec3(1.0,.605,.183),exp(-3.3*r));
+        vec3 afterglow=mix(gold,vec3(.39,.115,.173),smoothstep(.0,.245,h));
+        afterglow=mix(afterglow,vec3(.028,.057,.179),smoothstep(.09,.47,h));
+        vec3 color=mix(blue,afterglow,twilight);
         vec2 uv=dir.xz*vec2(.115,.14)/(.105+h)+.513;
-        vec2 noise=texture2D(cloudField,uv).rg;
-        float density=smoothstep(.46,.725,noise.r)*smoothstep(.007,.112,h);
-        float toward=clamp(dot(dir,normalize(vec3(13.,17.,8.))),0.,1.);
-        vec3 cloud=mix(vec3(.48,.57,.65),vec3(1.,.992,.958),clamp(.24+noise.g*.47+noise.r*.27+toward*.24,0.,1.));
-        color=mix(color,mix(color*1.50,cloud,day),density*.92);
-        color+=day*vec3(1.,.864,.612)*(.11*pow(toward,5.)+.42*pow(toward,113.)+1.5*pow(toward,12100.));
+        vec2 cloud=texture2D(cloudField,uv).rg;
+        float vapor=cloud.r*.79+texture2D(cloudField,uv*2.7).r*.21;
+        float density=smoothstep(.417,.667,vapor)*smoothstep(.0,.10,h);
+        vec3 silver=mix(vec3(.34,.48,.67),vec3(1.,.995,.93),clamp(.05+.56*cloud.g+.7*cloud.r,0.,1.));
+        vec3 ember=mix(vec3(.113,.066,.135),vec3(1.,.423,.159),smoothstep(.25,.87,cloud.g+.3-.41*vapor)*(.51+.57*exp(-r*3.)));
+        vec3 smoke=mix(color*.42,vec3(.075,.125,.22),cloud.g*.3);
+        color=mix(color,mix(smoke,mix(silver,ember,twilight),day),density*.89);
+        color+=twilight*vec3(1.,.526,.175)*(.56*exp(-r*6.)+1.65*exp(-r*27.));
+        color+=vec3(2.4,1.9,1.2)*twilight*(1.-smoothstep(.022,.024,r));
+        vec2 stars=dir.xz/(h+.65)*330.;
+        float hash=fract(sin(dot(floor(stars),vec2(12.9898,78.233)))*43758.5453);
+        float st=smoothstep(.994,1.,hash)*(1.-smoothstep(.0,.31,length(fract(stars)-.5)));
+        float moon=length(dir-normalize(vec3(1.,.285,-.177)));
+        color+=(1.-day)*vec3(.63,.78,1.)*(st*.68*smoothstep(.06,.4,h)*(1.-density)+.119*exp(-moon*14.)+.93*(1.-smoothstep(.0175,.0195,moon)));
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

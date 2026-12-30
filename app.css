@@ -200,3 +200,20 @@ dialog.scanDialog[open]{display:flex;flex-direction:column}
 @media(max-width:1250px){#viewport.vpView #viewTools button{padding:5px;font-size:12px}}
 @media(max-width:1050px){#viewport.vpView #viewTools{gap:0;top:6px;left:6px;max-width:calc(100% - 12px)}#viewport.vpView #viewTools button{font-size:11.5px;padding:5px 4px}}
 @media(min-width:801px) and (max-width:1070px){#head{gap:6px}#head button{padding-inline:6px}.trow .ico{display:none}}
+#head{background:linear-gradient(112deg,#061721,#133744);box-shadow:0 3px 14px #01223516}
+#viewport{background:#0b1c2a}
+#platformPhoto{width:100%;height:100%;object-fit:cover;display:block}
+#views button.active{background:#ddf6f0;color:#005947}
+#views{scrollbar-width:thin}
+#side .unitGauge{display:grid;grid-template-columns:26px minmax(36px,1fr) 54px 70px;gap:6px;align-items:center;width:100%;font-size:13px;font-variant-numeric:tabular-nums;padding:7px 4px;text-align:right}
+.unitGauge meter{width:100%;height:16px;accent-color:#079580}
+#viewTools button:focus-visible,#nav3 button:focus-visible{outline:2px solid #ffc979}
+#dialog{box-shadow:0 22px 85px #071a2c46}
+#dialog::backdrop{background:#031321a6;backdrop-filter:blur(4px)}
+#bankSize{color:#006452;font-weight:600}
+#diagram .schemeScroll{background-color:#f6fafb;background-image:radial-gradient(#9fb9c460 .75px,transparent 1px);background-size:16px 16px}
+#diagram .live-svg .zone{fill:#ffffffec;stroke:#9cb7bf}
+#diagram .live-svg .local{fill:#e9f5f6}
+#diagram .live-svg .heading{fill:#00594f}
+#diagram .live-svg .part:is(:hover,:focus-visible) .hit{stroke-width:2;fill:#78ffd634}
+#diagram .live-svg .part.trip .hit{fill:#ffdfcd;stroke-width:2}

@@ -4,15 +4,15 @@ window.makePanel=function(T,view){
     scene=new T.Scene(), camera=new T.PerspectiveCamera(26,1.6,15,7000),
     target=new T.Vector3(-3,0,98), updaters=[], V=(x,y,z)=>new T.Vector3(x,y,z), pi=Math.PI;
   camera.position.set(82,H*.22,98+H*2.64); camera.lookAt(target);
-  scene.background=new T.Color(0xdce5eb);
-  scene.add(new T.HemisphereLight(0xfffef9,0xc0cfd5,1.08));
-  const key=new T.DirectionalLight(0xfff7e5,1.63), rim=new T.DirectionalLight(0xe4f6ff,.69);
+  scene.background=new T.Color(0x0b1c2a);
+  scene.add(new T.HemisphereLight(0xf3faff,0x829fb7,1.15));
+  const key=new T.DirectionalLight(0xfff4e3,2.4), rim=new T.DirectionalLight(0xc0eaff,1.12);
   key.position.set(-350,550,450);rim.position.set(520,115,300);scene.add(key,rim);
   const mats={},shapes={}, shell='#c6cccb',trim='#e5e8e4',dark='#233036', panel='#e9e9df', steel='#93a0a4',
         white='#f8f8ef',blue='#163e88',phase='#24272a',tan='#bd8e5c',pe='#efc331',brass='#bd9850';
   function material(color){
     if(typeof color==='object')return color;
-    return mats[color]||(mats[color]=new T.MeshPhongMaterial({color,specular:0x292929,shininess:28}));
+    return mats[color]||(mats[color]=new T.MeshPhongMaterial({color,specular:0x425566,shininess:46}));
   }
   function put(g,o,x=0,y=0,z=0,id){g.add(o);o.position.set(x,y,z); if(id)o.userData.id=id;return o}
   function group(g,x,y,z,id){return put(g,new T.Group(),x,y,z,id)}
@@ -625,5 +625,7 @@ window.makePanel=function(T,view){
   batch(wall);batch(door);
   function update(s){for(let f of updaters)f(s)}
   update({door:true});
+  // A directional shadow map keeps wires, toggles and DIN rails separated at close range.
+  prepareStudio(T,scene,key)
   return {scene,camera,target,update}
 };

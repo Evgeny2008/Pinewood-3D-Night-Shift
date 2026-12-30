@@ -144,7 +144,11 @@ class Circuit{
      let chunk=Math.min(rem,30,60-(this.ms%60000)/1000,(this.astro.minuteLeft?.()??60000)/1000);
      for(let i=0;i<this.count;i++){
        const m=this._unit(i),s=this.units[i],z=m.az;
-       if(s.azIn&&m.sw.az&&!z.run&&z.wait>0&&!z.err)chunk=Math.min(chunk,z.wait);
+       // Stop exactly at the end of a retry, even while the previous trip is displayed.
+       // Do not subdivide a sustained voltage lockout, which cannot count down yet.
+       const a=m.cfg.az
+       if(s.azIn&&m.sw.az&&!z.run&&z.wait>0&&s.u<=a[1]&&s.u>=a[5]&&
+          !(z.err==='U >'&&s.u>a[2]||z.err==='U <'&&s.u<a[6]))chunk=Math.min(chunk,z.wait);
        if(z.run&&(s.azBad||s.zuI>m.cfg.az[9]))chunk=Math.min(chunk,0.1);
        if(m.scanTo>this.ms)chunk=Math.min(chunk,(m.scanTo-this.ms)/1000);
        if(s.batI<0&&m.soc>m.cfg.cut)chunk=Math.min(chunk,(m.soc-m.cfg.cut)*36*m.cfg.ah*s.n/(-s.batI));
